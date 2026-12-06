@@ -1,122 +1,71 @@
 "use client";
 
-import { useState } from "react";
-import { AlertTriangle, RefreshCw, Search, Ticket as TicketIcon } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
 import {
-  ApiClientError,
-  cancelTicket,
-  createTicket,
-  getTicket,
-  Ticket,
-  TicketTier,
-  updateTicketName,
-} from "@/lib/api";
+  AlertTriangle,
+  Building2,
+  CalendarDays,
+  CheckCircle2,
+  Clock,
+  MapPin,
+  Ticket as TicketIcon,
+} from "lucide-react";
+import { ApiClientError, createTicket, Ticket, TicketTier } from "@/lib/api";
+import { EVENTS } from "@/lib/events";
+import { saveTicketRef } from "@/lib/storage";
 import { TicketCard } from "@/components/TicketCard";
 
 function generateUuid(): string {
   if (typeof crypto !== "undefined" && crypto.randomUUID) {
     return crypto.randomUUID();
   }
-  return `idem-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
+  return `tix-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
 }
 
-export default function ParticipantPage() {
-  const [eventId, setEventId] = useState("seminar-cloud-2026");
+export default function EventDiscoveryPage() {
+  const [selectedEventId, setSelectedEventId] = useState(EVENTS[0].id);
+  const activeEvent = EVENTS.find((ev) => ev.id === selectedEventId) || EVENTS[0];
+
   const [holderName, setHolderName] = useState("");
   const [holderContact, setHolderContact] = useState("");
   const [tier, setTier] = useState<TicketTier>("REG");
-  const [idemKey, setIdemKey] = useState<string>(() => generateUuid());
+  const [idemKey, setIdemKey] = useState("");
 
-  const [lookupId, setLookupId] = useState("");
-  const [ticket, setTicket] = useState<Ticket | null>(null);
+  const [createdTicket, setCreatedTicket] = useState<Ticket | null>(null);
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
 
-  const handleCreate = async (e: React.FormEvent) => {
+  useEffect(() => {
+    setIdemKey(generateUuid());
+  }, [selectedEventId]);
+
+  const handleCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setErrorMsg(null);
-    setNoticeMsg(null);
     try {
-      const { status, ticket: created } = await createTicket(
-        eventId.trim() || "seminar-cloud-2026",
+      const { ticket } = await createTicket(
+        activeEvent.id,
         { holderName, holderContact, tier },
         idemKey
       );
-      setTicket(created);
-      setLookupId(created.ticketId);
-      setNoticeMsg(
-        status === 200
-          ? "Idempotency-Key yang sama terdeteksi: mengembalikan tiket yang sudah ada tanpa duplikat (HTTP 200)."
-          : "Tiket berhasil dipesan (HTTP 201). Simpan Ticket ID atau QR untuk check-in."
-      );
+      setCreatedTicket(ticket);
+      saveTicketRef({
+        eventId: ticket.eventId,
+        ticketId: ticket.ticketId,
+        holderName: ticket.holderName,
+        tier: ticket.tier,
+        savedAt: ticket.createdAt,
+      });
+      setHolderName("");
+      setHolderContact("");
+      setIdemKey(generateUuid());
     } catch (err) {
       if (err instanceof ApiClientError) {
-        setErrorMsg(`[${err.code}] ${err.message}`);
+        setErrorMsg(err.message);
       } else {
-        setErrorMsg("Gagal menghubungi server backend.");
-      }
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleLookup = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!lookupId.trim()) return;
-    setBusy(true);
-    setErrorMsg(null);
-    setNoticeMsg(null);
-    try {
-      const found = await getTicket(eventId.trim() || "seminar-cloud-2026", lookupId.trim());
-      setTicket(found);
-      setNoticeMsg("Detail tiket berhasil dimuat dari Amazon S3.");
-    } catch (err) {
-      if (err instanceof ApiClientError) {
-        setErrorMsg(`[${err.code}] ${err.message}`);
-      } else {
-        setErrorMsg("Gagal mengambil detail tiket.");
-      }
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleUpdateName = async (newName: string) => {
-    if (!ticket) return;
-    setBusy(true);
-    setErrorMsg(null);
-    setNoticeMsg(null);
-    try {
-      const updated = await updateTicketName(ticket.eventId, ticket.ticketId, newName);
-      setTicket(updated);
-      setNoticeMsg("Nama pemegang tiket berhasil diperbarui.");
-    } catch (err) {
-      if (err instanceof ApiClientError) {
-        setErrorMsg(`[${err.code}] ${err.message}`);
-      } else {
-        setErrorMsg("Gagal memperbarui nama tiket.");
-      }
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleCancel = async () => {
-    if (!ticket) return;
-    setBusy(true);
-    setErrorMsg(null);
-    setNoticeMsg(null);
-    try {
-      const cancelled = await cancelTicket(ticket.eventId, ticket.ticketId);
-      setTicket(cancelled);
-      setNoticeMsg("Tiket berhasil dibatalkan (soft delete → cancelled).");
-    } catch (err) {
-      if (err instanceof ApiClientError) {
-        setErrorMsg(`[${err.code}] ${err.message}`);
-      } else {
-        setErrorMsg("Gagal membatalkan tiket.");
+        setErrorMsg("Terjadi kendala koneksi saat memesan tiket. Silakan coba lagi.");
       }
     } finally {
       setBusy(false);
@@ -124,180 +73,229 @@ export default function ParticipantPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <section className="brutal-box bg-white p-5 sm:p-6">
-        <h1 className="font-display text-3xl font-extrabold tracking-tight text-[#111111] sm:text-4xl">
-          Reservasi Tiket & E-Ticket QR
-        </h1>
-        <p className="mt-2 max-w-2xl text-sm font-medium text-[#3F3F46]">
-          Pesan tiket acara kampus secara langsung ke backend Serverless (Lambda Function URL +
-          Amazon S3). Setiap tiket dilengkapi token HMAC-SHA256 dan kunci idempotensi.
-        </p>
+    <div className="space-y-8">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="font-display text-2xl font-extrabold text-slate-900 sm:text-3xl">
+            Acara Pilihan Kampus
+          </h1>
+          <p className="mt-1 text-sm text-slate-600">
+            Pilih acara dan amankan E-Ticket Anda secara instan.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          {EVENTS.map((ev) => (
+            <button
+              key={ev.id}
+              type="button"
+              onClick={() => {
+                setSelectedEventId(ev.id);
+                setCreatedTicket(null);
+                setErrorMsg(null);
+              }}
+              className={`loket-btn px-3.5 py-2 text-xs sm:text-sm ${
+                selectedEventId === ev.id
+                  ? "bg-[#152955] text-white"
+                  : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+              }`}
+            >
+              {ev.category}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <section className="overflow-hidden rounded-2xl bg-[#152955] p-6 text-white shadow-sm sm:p-8">
+        <span className="inline-block rounded-full bg-[#0049CC] px-3 py-1 text-xs font-semibold text-white">
+          {activeEvent.category}
+        </span>
+        <h2 className="font-display mt-3 max-w-3xl text-2xl font-extrabold tracking-tight sm:text-4xl">
+          {activeEvent.title}
+        </h2>
+        <div className="mt-5 grid gap-3 text-sm text-blue-100 sm:grid-cols-3">
+          <div className="flex items-center gap-2">
+            <CalendarDays className="h-4 w-4 shrink-0 text-blue-300" aria-hidden="true" />
+            <span>{activeEvent.dateLabel}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <Clock className="h-4 w-4 shrink-0 text-blue-300" aria-hidden="true" />
+            <span>{activeEvent.timeLabel}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <MapPin className="h-4 w-4 shrink-0 text-blue-300" aria-hidden="true" />
+            <span>{activeEvent.venue}</span>
+          </div>
+        </div>
+        <div className="mt-4 flex items-center gap-2 border-t border-white/15 pt-4 text-xs text-blue-200">
+          <Building2 className="h-4 w-4 shrink-0 text-blue-300" aria-hidden="true" />
+          <span>Diselenggarakan oleh {activeEvent.organizer}</span>
+        </div>
       </section>
 
-      {errorMsg && (
-        <div
-          role="alert"
-          className="brutal-box-sm flex items-start gap-2.5 bg-[#FF4D00] p-4 text-sm font-bold text-white"
-        >
-          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
-          <span>{errorMsg}</span>
+      <div className="grid gap-8 lg:grid-cols-12">
+        <div className="space-y-6 lg:col-span-7">
+          <section className="loket-card p-6">
+            <h3 className="font-display text-lg font-bold text-slate-900">Deskripsi Acara</h3>
+            <p className="mt-2.5 text-sm leading-relaxed text-slate-600">{activeEvent.summary}</p>
+            <ul className="mt-4 space-y-2">
+              {activeEvent.highlights.map((item) => (
+                <li key={item} className="flex items-start gap-2 text-sm text-slate-700">
+                  <CheckCircle2
+                    className="mt-0.5 h-4 w-4 shrink-0 text-[#0049CC]"
+                    aria-hidden="true"
+                  />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section className="loket-card p-6">
+            <h3 className="font-display text-lg font-bold text-slate-900">Jadwal & Sesi</h3>
+            <div className="mt-4 divide-y divide-slate-200">
+              {activeEvent.schedule.map((slot) => (
+                <div key={slot.time} className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900">{slot.topic}</p>
+                    <p className="text-xs text-slate-500">{slot.speaker}</p>
+                  </div>
+                  <span className="font-mono-code shrink-0 text-xs font-semibold text-[#0049CC]">
+                    {slot.time}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="loket-card p-6">
+            <h3 className="font-display text-lg font-bold text-slate-900">Syarat & Ketentuan</h3>
+            <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-slate-600">
+              <li>Tiket yang sudah dipesan wajib dikonfirmasi pembayarannya sebelum batas waktu habis.</li>
+              <li>E-Ticket dilengkapi tanda tangan digital unik dan hanya berlaku untuk satu kali check-in.</li>
+              <li>Perubahan nama pemegang tiket atau pembatalan dapat dilakukan melalui halaman Tiket Saya.</li>
+            </ul>
+          </section>
         </div>
-      )}
 
-      {noticeMsg && (
-        <div
-          role="status"
-          className="brutal-box-sm bg-[#FFE500] p-4 text-sm font-bold text-[#111111]"
-        >
-          {noticeMsg}
-        </div>
-      )}
-
-      <div className="grid gap-6 lg:grid-cols-12">
-        <section className="brutal-box bg-white p-5 lg:col-span-5">
-          <div className="flex items-center justify-between border-b-2 border-[#111111] pb-3">
-            <h2 className="font-display text-xl font-extrabold">Pesan Tiket Baru</h2>
-            <TicketIcon className="h-5 w-5" aria-hidden="true" />
-          </div>
-
-          <form onSubmit={handleCreate} className="mt-4 space-y-4">
-            <div>
-              <label htmlFor="event-id" className="block text-xs font-bold uppercase">
-                Event ID
-              </label>
-              <input
-                id="event-id"
-                type="text"
-                value={eventId}
-                onChange={(e) => setEventId(e.target.value)}
-                required
-                className="brutal-input font-mono-code mt-1 text-sm"
-              />
+        <aside className="lg:col-span-5">
+          <div className="loket-card sticky top-24 p-6">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-4">
+              <h3 className="font-display text-lg font-bold text-slate-900">Pilih & Pesan Tiket</h3>
+              <TicketIcon className="h-5 w-5 text-[#0049CC]" aria-hidden="true" />
             </div>
 
-            <div>
-              <label htmlFor="holder-name" className="block text-xs font-bold uppercase">
-                Nama Lengkap
-              </label>
-              <input
-                id="holder-name"
-                type="text"
-                value={holderName}
-                onChange={(e) => setHolderName(e.target.value)}
-                placeholder="Natanael Sebastian"
-                maxLength={100}
-                required
-                className="brutal-input mt-1"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="holder-contact" className="block text-xs font-bold uppercase">
-                Nomor HP (6–32 digit angka)
-              </label>
-              <input
-                id="holder-contact"
-                type="tel"
-                value={holderContact}
-                onChange={(e) => setHolderContact(e.target.value)}
-                placeholder="081234567890"
-                pattern="[0-9]{6,32}"
-                required
-                className="brutal-input font-mono-code mt-1"
-              />
-            </div>
-
-            <div>
-              <span className="block text-xs font-bold uppercase">Kategori Tiket</span>
-              <div className="mt-1.5 grid grid-cols-2 gap-3">
-                {(["REG", "VIP"] as TicketTier[]).map((option) => (
-                  <button
-                    key={option}
-                    type="button"
-                    onClick={() => setTier(option)}
-                    className={`brutal-btn py-2.5 text-sm ${
-                      tier === option ? "bg-[#FFE500] text-[#111111]" : "bg-white text-[#111111]"
-                    }`}
-                  >
-                    {option}
-                  </button>
-                ))}
+            {errorMsg && (
+              <div
+                role="alert"
+                className="mt-4 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-800"
+              >
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" aria-hidden="true" />
+                <span>{errorMsg}</span>
               </div>
-            </div>
+            )}
 
-            <div className="border-2 border-dashed border-[#111111] bg-[#F5F2EB] p-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-bold uppercase text-[#3F3F46]">
-                  Idempotency-Key
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setIdemKey(generateUuid())}
-                  className="flex items-center gap-1 text-xs font-bold underline cursor-pointer"
+            <form onSubmit={handleCheckout} className="mt-4 space-y-4">
+              <div className="space-y-2.5">
+                <span className="block text-xs font-semibold text-slate-700">Kategori Tiket</span>
+                {(["REG", "VIP"] as TicketTier[]).map((tierKey) => {
+                  const info = activeEvent.tiers[tierKey];
+                  const selected = tier === tierKey;
+                  return (
+                    <button
+                      key={tierKey}
+                      type="button"
+                      onClick={() => setTier(tierKey)}
+                      className={`loket-btn flex w-full items-center justify-between border p-3.5 text-left ${
+                        selected
+                          ? "border-[#0049CC] bg-blue-50/70 ring-2 ring-[#0049CC]/20"
+                          : "border-slate-200 bg-white hover:bg-slate-50"
+                      }`}
+                    >
+                      <div>
+                        <p className="text-sm font-bold text-slate-900">{info.name}</p>
+                        <p className="mt-0.5 text-xs font-normal text-slate-500">{info.perks}</p>
+                      </div>
+                      <span className="font-display text-sm font-extrabold text-[#0049CC]">
+                        {info.priceLabel}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div>
+                <label htmlFor="holder-name" className="block text-xs font-semibold text-slate-700">
+                  Nama Lengkap Peserta
+                </label>
+                <input
+                  id="holder-name"
+                  type="text"
+                  value={holderName}
+                  onChange={(e) => setHolderName(e.target.value)}
+                  placeholder="Masukkan nama sesuai identitas"
+                  maxLength={100}
+                  required
+                  className="loket-input mt-1"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="holder-contact"
+                  className="block text-xs font-semibold text-slate-700"
                 >
-                  <RefreshCw className="h-3 w-3" aria-hidden="true" />
-                  Key Baru
-                </button>
+                  Nomor WhatsApp / HP
+                </label>
+                <input
+                  id="holder-contact"
+                  type="tel"
+                  value={holderContact}
+                  onChange={(e) => setHolderContact(e.target.value)}
+                  placeholder="081234567890"
+                  pattern="[0-9]{6,32}"
+                  required
+                  className="loket-input font-mono-code mt-1"
+                />
               </div>
-              <p className="font-mono-code mt-1 truncate text-xs text-[#111111]">{idemKey}</p>
-            </div>
 
-            <button
-              type="submit"
-              disabled={busy}
-              className="brutal-btn w-full bg-[#FFE500] py-3 text-base text-[#111111]"
-            >
-              {busy ? "Memproses..." : "Pesan Tiket Sekarang"}
-            </button>
-          </form>
-        </section>
-
-        <section className="space-y-5 lg:col-span-7">
-          <div className="brutal-box bg-white p-5">
-            <h2 className="font-display text-xl font-extrabold">Cari / Cek Status Tiket</h2>
-            <form onSubmit={handleLookup} className="mt-3 flex flex-col gap-2.5 sm:flex-row">
-              <input
-                type="text"
-                value={lookupId}
-                onChange={(e) => setLookupId(e.target.value)}
-                placeholder="Masukkan Ticket ID (UUID / Idempotency-Key)"
-                aria-label="Ticket ID"
-                className="brutal-input font-mono-code flex-1 text-sm"
-              />
               <button
                 type="submit"
-                disabled={busy || !lookupId.trim()}
-                className="brutal-btn flex items-center justify-center gap-1.5 bg-[#111111] px-5 py-2.5 text-sm text-[#FFE500]"
+                disabled={busy || !idemKey}
+                className="loket-btn w-full bg-[#0049CC] py-3 text-sm text-white hover:bg-[#003AA3]"
               >
-                <Search className="h-4 w-4" aria-hidden="true" />
-                Cek Tiket
+                {busy ? "Memproses Pemesanan..." : `Pesan ${activeEvent.tiers[tier].name}`}
               </button>
             </form>
-          </div>
 
-          {ticket ? (
-            <TicketCard
-              ticket={ticket}
-              busy={busy}
-              onUpdateName={handleUpdateName}
-              onCancel={handleCancel}
-            />
-          ) : (
-            <div className="brutal-box flex min-h-[260px] flex-col items-center justify-center bg-white p-8 text-center">
-              <div className="flex h-12 w-12 items-center justify-center border-2 border-[#111111] bg-[#F5F2EB]">
-                <TicketIcon className="h-6 w-6" aria-hidden="true" />
+            {createdTicket && (
+              <div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+                <p className="text-sm font-bold text-emerald-900">Pemesanan Berhasil!</p>
+                <p className="mt-1 text-xs text-emerald-800">
+                  Kode Tiket: <span className="font-mono-code font-semibold">{createdTicket.ticketId}</span>
+                </p>
+                <Link
+                  href={`/tiket?eventId=${encodeURIComponent(createdTicket.eventId)}&ticketId=${encodeURIComponent(createdTicket.ticketId)}`}
+                  className="loket-btn mt-3 inline-block bg-emerald-600 px-4 py-2 text-xs text-white hover:bg-emerald-700"
+                >
+                  Buka E-Ticket & QR Code
+                </Link>
               </div>
-              <h3 className="font-display mt-3 text-lg font-extrabold">Belum Ada Tiket Dipilih</h3>
-              <p className="mt-1 max-w-md text-sm text-[#3F3F46]">
-                Pesan tiket baru di formulir sebelah kiri atau masukkan Ticket ID di atas untuk
-                menampilkan E-Ticket dan QR Code.
-              </p>
-            </div>
-          )}
-        </section>
+            )}
+          </div>
+        </aside>
       </div>
+
+      {createdTicket && (
+        <section className="space-y-3">
+          <h3 className="font-display text-xl font-bold text-slate-900">E-Ticket Terbaru Anda</h3>
+          <TicketCard
+            ticket={createdTicket}
+            onUpdateName={async () => {}}
+            onCancel={async () => {}}
+          />
+        </section>
+      )}
     </div>
   );
 }
-
