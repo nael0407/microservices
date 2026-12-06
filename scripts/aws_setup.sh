@@ -129,10 +129,11 @@ echo "==> S3 Event Notification terpasang ke $AUDIT_FN"
 API_ENV="{\"Variables\":{\"BUCKET_NAME\":\"$BUCKET_NAME\",\"EVENT_OPEN\":\"$EVENT_OPEN\",\"EVENT_QUOTA\":\"$EVENT_QUOTA\",\"PAY_WINDOW_MINUTES\":\"$PAY_WINDOW_MINUTES\",\"ADMIN_API_KEY\":\"$ADMIN_API_KEY\",\"HMAC_SECRET\":\"$HMAC_SECRET\"}}"
 deploy_lambda "$API_FN" "src.api_handler.handler" "$API_ENV"
 
+CORS_CONFIG='{"AllowOrigins":["*"],"AllowMethods":["GET","POST","PUT","DELETE"],"AllowHeaders":["Content-Type","Idempotency-Key","X-API-Key"]}'
 if aws lambda get-function-url-config --function-name "$API_FN" --region "$REGION" >/dev/null 2>&1; then
-  FUNCTION_URL=$(aws lambda get-function-url-config --function-name "$API_FN" --query 'FunctionUrl' --output text --region "$REGION")
+  FUNCTION_URL=$(aws lambda update-function-url-config --function-name "$API_FN" --auth-type NONE --cors "$CORS_CONFIG" --query 'FunctionUrl' --output text --region "$REGION")
 else
-  FUNCTION_URL=$(aws lambda create-function-url-config --function-name "$API_FN" --auth-type NONE --query 'FunctionUrl' --output text --region "$REGION")
+  FUNCTION_URL=$(aws lambda create-function-url-config --function-name "$API_FN" --auth-type NONE --cors "$CORS_CONFIG" --query 'FunctionUrl' --output text --region "$REGION")
 fi
 FUNCTION_URL="${FUNCTION_URL%/}"
 
