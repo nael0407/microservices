@@ -10,7 +10,7 @@ Sistem manajemen reservasi dan *check-in* tiket acara kampus yang dibangun di AW
 
 | Layanan AWS | Peran dalam Arsitektur | Konfigurasi Utama |
 |---|---|---|
-| **Lambda Function URL** | Endpoint HTTPS publik & routing HTTP | `AuthType: NONE` + `InvokeFunctionUrl` & `InvokeFunction` |
+| **Lambda Function URL** | Endpoint HTTPS publik & routing HTTP | `AuthType: NONE`, CORS aktif, `InvokeFunctionUrl` & `InvokeFunction` |
 | **AWS Lambda (`ticket-api-fn`)** | API handler (4 CRUD + `/health` + *list*) | Python 3.12, `LabRole`, tanpa VPC, `timeout 10s` |
 | **AWS Lambda (`ticket-audit-fn`)** | Consumer asinkron *event* perubahan tiket | Python 3.12, `LabRole`, dipicu *S3 Event Notification* |
 | **Amazon S3** | Penyimpanan persisten entitas `Ticket` & audit | Private bucket (*Block Public Access* + SSE-S3 AES256) |
@@ -48,7 +48,8 @@ Sistem manajemen reservasi dan *check-in* tiket acara kampus yang dibangun di AW
 
 ## Dependensi & Environment Variables
 
-- **Dependensi:** Lihat [requirements.txt](requirements.txt) (runtime Lambda Python 3.12 sudah menyertakan `boto3` dan `botocore` secara bawaan).
+- **Dependensi Backend:** Lihat [requirements.txt](requirements.txt) (runtime Lambda Python 3.12 sudah menyertakan `boto3` dan `botocore` secara bawaan).
+- **Dependensi Frontend:** Lihat [frontend/package.json](frontend/package.json) (Next.js 15, React 19, Tailwind CSS v4, `lucide-react`, `qrcode.react`).
 - **Environment Variables** (disuntikkan saat deployment, tidak disimpan di Git):
 
 ```env
@@ -69,17 +70,23 @@ microservices/
 ├── .gitignore
 ├── docs/
 │   ├── architecture.png             # Diagram arsitektur Track C (as-built)
-│   └── event-ticketing-design.md    # Rancangan teknis lengkap
+│   ├── demo-script.md               # Panduan alur video demo (3-5 menit)
+│   ├── event-ticketing-design.md    # Rancangan teknis backend
+│   └── frontend-design.md           # Rancangan antarmuka Next.js + Tailwind
 ├── src/
 │   ├── __init__.py
 │   ├── api_handler.py               # Lambda API router + S3 conditional writes
 │   ├── audit_handler.py             # Lambda consumer S3 Event Notification
 │   └── ticket_crypto.py             # Helper HMAC-SHA256 signature
+├── frontend/                        # Aplikasi web CloudTix (Next.js + Tailwind)
+│   ├── package.json
+│   └── src/app/                     # Halaman /, /tiket, dan /admin
 ├── scripts/
-│   ├── aws_setup.sh                 # Provisioning S3, 2 Lambda, Function URL, & S3 trigger
+│   ├── aws_setup.sh                 # Provisioning S3, 2 Lambda, Function URL (CORS), & S3 trigger
 │   └── cleanup.sh                   # Hapus seluruh resource AWS & artefak lokal
 ├── tests/
-│   └── test_api.sh                  # Pengujian curl end-to-end
+│   ├── test_api.sh                  # Pengujian curl fungsionalitas API end-to-end
+│   └── test_resilience.sh           # Pengujian persistensi, keamanan S3, & failure/recovery
 └── evidence/                        # Screenshot AWS Console & output pengujian
 ```
 
@@ -88,12 +95,17 @@ microservices/
 Provisioning dapat diulang dalam hitungan detik dengan satu perintah:
 
 ```bash
-# 1. Deploy S3 bucket, Lambda audit + trigger, dan Lambda API + Function URL
-ADMIN_API_KEY='kunci-panitia' HMAC_SECRET='rahasia-hmac' ./scripts/aws_setup.sh
+# 1. Deploy S3 bucket, Lambda audit + trigger, dan Lambda API + Function URL (CORS aktif)
+ADMIN_API_KEY='kunci-panitia-rahasia' HMAC_SECRET='rahasia-hmac-2026' ./scripts/aws_setup.sh
 
-# 2. Jalankan uji konektivitas & skenario API end-to-end
-./tests/test_api.sh
+# 2. Jalankan uji fungsionalitas API & uji ketahanan (persistensi, keamanan S3, failure/recovery)
+./tests/test_api.sh | tee evidence/test-api-output.txt
+./tests/test_resilience.sh | tee evidence/resilience-output.txt
 
-# 3. Bersihkan seluruh resource AWS setelah selesai pengujian / demo
+# 3. Jalankan frontend CloudTix (opsional untuk demo web)
+grep FUNCTION_URL .env | sed 's/FUNCTION_URL=/NEXT_PUBLIC_API_URL=/' > frontend/.env.local
+cd frontend && npm install && npm run dev
+
+# 4. Bersihkan seluruh resource AWS setelah selesai pengujian / demo
 ./scripts/cleanup.sh
 ```
