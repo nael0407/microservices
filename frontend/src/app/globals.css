@@ -1,14 +1,15 @@
 @import "tailwindcss";
 
 :root {
-  --bg-paper: #f5f2eb;
-  --bg-card: #ffffff;
-  --ink: #111111;
-  --ink-muted: #3f3f46;
-  --accent-yellow: #ffe500;
-  --accent-orange: #ff4d00;
-  --accent-cobalt: #2563eb;
-  --accent-green: #16a34a;
+  --bg-canvas: #f5f7fa;
+  --bg-surface: #ffffff;
+  --navy: #152955;
+  --navy-dark: #0f1e3d;
+  --brand-blue: #0049cc;
+  --brand-blue-hover: #003aa3;
+  --ink: #0f172a;
+  --ink-muted: #475569;
+  --border-subtle: #e2e8f0;
   --font-display: "Bricolage Grotesque";
   --font-body: "Work Sans";
   --font-mono: "JetBrains Mono";
@@ -20,18 +21,18 @@
 
 html,
 body {
-  background-color: var(--bg-paper);
+  background-color: var(--bg-canvas);
   color: var(--ink);
   font-family: var(--font-body), ui-sans-serif, system-ui, sans-serif;
 }
 
 ::selection {
-  background-color: var(--accent-yellow);
-  color: var(--ink);
+  background-color: #dbeafe;
+  color: var(--navy);
 }
 
 :focus-visible {
-  outline: 3px solid var(--accent-orange);
+  outline: 2px solid var(--brand-blue);
   outline-offset: 2px;
 }
 
@@ -44,59 +45,49 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-.brutal-box {
-  background-color: var(--bg-card);
-  border: 2.5px solid var(--ink);
-  box-shadow: 4px 4px 0 var(--ink);
+.loket-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.875rem;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 4px 12px rgba(15, 23, 42, 0.03);
 }
 
-.brutal-box-sm {
-  background-color: var(--bg-card);
-  border: 2px solid var(--ink);
-  box-shadow: 3px 3px 0 var(--ink);
+.loket-input {
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 0.5rem;
+  padding: 0.625rem 0.875rem;
+  font-size: 0.925rem;
+  color: var(--ink);
+  width: 100%;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
-.brutal-btn {
-  border: 2.5px solid var(--ink);
-  box-shadow: 4px 4px 0 var(--ink);
-  font-weight: 700;
+.loket-input:focus {
+  border-color: var(--brand-blue);
+  box-shadow: 0 0 0 3px rgba(0, 73, 204, 0.14);
+  outline: none;
+}
+
+.loket-btn {
+  border-radius: 0.5rem;
+  font-weight: 600;
   cursor: pointer;
-  transition: transform 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 100ms ease;
 }
 
-.brutal-btn:hover:not(:disabled) {
-  transform: translate(-1px, -1px);
-  box-shadow: 5px 5px 0 var(--ink);
+.loket-btn:active:not(:disabled) {
+  transform: translateY(1px);
 }
 
-.brutal-btn:active:not(:disabled) {
-  transform: translate(2px, 2px);
-  box-shadow: 2px 2px 0 var(--ink);
-}
-
-.brutal-btn:disabled {
+.loket-btn:disabled {
   opacity: 0.55;
   cursor: not-allowed;
 }
 
-.brutal-input {
-  background-color: #ffffff;
-  border: 2px solid var(--ink);
-  padding: 0.625rem 0.75rem;
-  font-size: 0.95rem;
-  color: var(--ink);
-  width: 100%;
-}
-
-.brutal-input:focus {
-  background-color: #fffef5;
-  outline: 3px solid var(--accent-yellow);
-  outline-offset: 0px;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .brutal-btn {
+  .loket-btn,
+  .loket-input {
     transition: none;
   }
 }
-

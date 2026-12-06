@@ -3,8 +3,8 @@ import "./globals.css";
 import { TopNav } from "@/components/TopNav";
 
 export const metadata: Metadata = {
-  title: "Seminar Cloud 2026 — Serverless Ticketing & QR Check-in",
-  description: "Sistem reservasi tiket dan check-in QR berbasis AWS Lambda Function URL + Amazon S3.",
+  title: "CloudTix — Platform Reservasi Tiket & E-Ticket Acara",
+  description: "Pesan tiket acara kampus, kelola E-Ticket QR Anda, dan lakukan check-in cepat di lokasi.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
@@ -21,11 +21,15 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body className="min-h-screen flex flex-col antialiased">
         <TopNav />
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">{children}</main>
-        <footer className="border-t-2 border-[#111111] bg-white px-4 py-3 text-center text-xs font-medium text-[#3F3F46]">
-          Track C Serverless · Lambda Function URL + AWS Lambda + Amazon S3 Conditional Writes
+        <footer className="border-t border-slate-200 bg-[#152955] px-4 py-6 text-blue-100">
+          <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 text-xs sm:flex-row">
+            <p className="font-semibold text-white">CloudTix — Solusi E-Ticketing Acara Kampus</p>
+            <p className="text-blue-200">
+              © 2026 CloudTix. Seluruh tiket dilindungi verifikasi tanda tangan digital.
+            </p>
+          </div>
         </footer>
       </body>
     </html>
   );
 }
-
