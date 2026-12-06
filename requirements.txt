@@ -1,0 +1,4 @@
+# Runtime AWS Lambda Python 3.12 sudah menyertakan boto3 dan botocore secara bawaan.
+# File ini disediakan untuk pengembangan dan pengujian lokal di luar runtime Lambda.
+boto3>=1.34.0
+
