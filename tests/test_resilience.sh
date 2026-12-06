@@ -32,9 +32,7 @@ trap restore_env EXIT
 EVENT_PERSIST="res-persist-$(date +%s)"
 TICKET_PERSIST="tix-persist-1"
 
-echo "=========================================="
-echo "1. UJI PERSISTENSI DATA (Cold Start Lambda)"
-echo "=========================================="
+echo "==> [1/3] UJI PERSISTENSI DATA (Cold Start Lambda)"
 echo "==> Membuat tiket sebelum Lambda di-restart..."
 curl -sf -X POST "$BASE_URL/events/$EVENT_PERSIST/tickets" \
   -H "Content-Type: application/json" \
@@ -52,17 +50,13 @@ echo "==> Membaca ulang tiket setelah Lambda cold start:"
 curl -sf "$BASE_URL/events/$EVENT_PERSIST/tickets/$TICKET_PERSIST" | python3 -m json.tool
 
 echo ""
-echo "=========================================="
-echo "2. UJI KEAMANAN (Akses Langsung URL S3)"
-echo "=========================================="
+echo "==> [2/3] UJI KEAMANAN (Akses Langsung URL S3)"
 S3_URL="https://${BUCKET_NAME}.s3.${REGION}.amazonaws.com/tickets/${EVENT_PERSIST}/${TICKET_PERSIST}.json"
 echo "==> Mengakses langsung $S3_URL (harus 403 Forbidden):"
 curl -s -o /dev/null -w "HTTP %{http_code}\n" "$S3_URL"
 
 echo ""
-echo "=========================================="
-echo "3. UJI FAILURE & RECOVERY (Kuota + Concurrency)"
-echo "=========================================="
+echo "==> [3/3] UJI FAILURE & RECOVERY (Kuota + Concurrency)"
 echo "==> Set EVENT_QUOTA=1 sementara untuk simulasi kuota penuh..."
 UPDATED_ENV=$(echo "$ORIG_ENV_JSON" | python3 -c 'import sys,json; d=json.load(sys.stdin); d["Variables"]["EVENT_QUOTA"]="1"; print(json.dumps(d))')
 aws lambda update-function-configuration \

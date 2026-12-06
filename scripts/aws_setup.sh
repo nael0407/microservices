@@ -174,11 +174,9 @@ HMAC_SECRET=$HMAC_SECRET
 EOF
 
 echo ""
-echo "=========================================="
-echo "PROVISIONING TRACK C SELESAI"
+echo "==> PROVISIONING TRACK C SELESAI"
 echo "Function URL : $FUNCTION_URL"
 echo "S3 Bucket    : $BUCKET_NAME"
 echo "API Lambda   : $API_FN"
 echo "Audit Lambda : $AUDIT_FN"
-echo "=========================================="
 
