@@ -1,0 +1,51 @@
+==> [1/3] UJI PERSISTENSI DATA (Cold Start Lambda)
+==> Membuat tiket sebelum Lambda di-restart...
+{
+    "ticketId": "tix-persist-1",
+    "eventId": "res-persist-1796553631",
+    "holderName": "Natanael Persist",
+    "holderContact": "081234567890",
+    "tier": "VIP",
+    "status": "reserved",
+    "signature": "3ebf215a1c93cad7a8bc59216f8203d482b76de064566ea4e8359ad434b3ca14",
+    "expiresAt": "2026-12-06T11:10:31Z",
+    "checkedInAt": null,
+    "createdAt": "2026-12-06T10:40:31Z",
+    "updatedAt": "2026-12-06T10:40:31Z"
+}
+==> Memaksa container Lambda baru (update-function-configuration)...
+==> Membaca ulang tiket setelah Lambda cold start:
+{
+    "ticketId": "tix-persist-1",
+    "eventId": "res-persist-1796553631",
+    "holderName": "Natanael Persist",
+    "holderContact": "081234567890",
+    "tier": "VIP",
+    "status": "reserved",
+    "signature": "3ebf215a1c93cad7a8bc59216f8203d482b76de064566ea4e8359ad434b3ca14",
+    "expiresAt": "2026-12-06T11:10:31Z",
+    "checkedInAt": null,
+    "createdAt": "2026-12-06T10:40:31Z",
+    "updatedAt": "2026-12-06T10:40:31Z"
+}
+
+==> [2/3] UJI KEAMANAN (Akses Langsung URL S3)
+==> Mengakses langsung https://ticketing-serverless-035424195977.s3.us-east-1.amazonaws.com/tickets/res-persist-1796553631/tix-persist-1.json (harus 403 Forbidden):
+HTTP 403
+
+==> [3/3] UJI FAILURE & RECOVERY (Kuota + Concurrency)
+==> Set EVENT_QUOTA=1 sementara untuk simulasi kuota penuh...
+==> Pesan tiket #1 (harus 201):
+Tiket #1: HTTP 201
+==> Pesan tiket #2 saat kuota penuh (harus 409 QUOTA_EXCEEDED):
+{"error": "QUOTA_EXCEEDED", "message": "Kuota tiket acara sudah penuh"}
+HTTP 409
+==> Batalkan tiket #1 untuk memulihkan kuota (harus 200):
+Cancel #1: HTTP 200
+==> Pesan ulang tiket #2 setelah kuota pulih (harus 201):
+Tiket #2 berhasil dibuat setelah recovery (signature: d9832c3c16a94320...)
+==> Konfirmasi paid tiket #2 lalu kirim 2 check-in bersamaan (1 harus 200, 1 harus 409):
+Concurrent Check-in #1: HTTP 200
+Concurrent Check-in #2: HTTP 409
+
+==> Semua uji persistensi, keamanan S3, dan failure/recovery selesai!
